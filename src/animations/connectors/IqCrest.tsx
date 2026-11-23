@@ -17,7 +17,9 @@ const ENTER: Keyframe[] = [
   { transform: "rotateX(0deg)", offset: 1 },
 ];
 
-export function IqCrest({ runKey, speed, reduced, at }: ClipProps & { at: number }) {
+// enterMs, glintOffsetMs and glintMs default to Connectors' timings; Patterns fits them to its beat.
+export function IqCrest({ runKey, speed, reduced, at, enterMs = CREST_ENTER_MS, glintOffsetMs = GLINT_OFFSET_MS, glintMs = GLINT_MS }:
+  ClipProps & { at: number; enterMs?: number; glintOffsetMs?: number; glintMs?: number }) {
   const logo = useRef<HTMLDivElement>(null);
   const glint = useRef<HTMLSpanElement>(null);
 
@@ -26,13 +28,13 @@ export function IqCrest({ runKey, speed, reduced, at }: ClipProps & { at: number
     if (reduced) {
       play(logo.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: at, easing: "ease" }, speed, anims);
     } else {
-      play(logo.current!, ENTER, { duration: CREST_ENTER_MS, delay: at, easing: "linear" }, speed, anims);
+      play(logo.current!, ENTER, { duration: enterMs, delay: at, easing: "linear" }, speed, anims);
       play(logo.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: at, easing: OUT }, speed, anims);
       // The band starts fully off the left edge and ends fully off the right; it only shows through the crest's own shape.
-      play(glint.current!, [{ transform: "translateX(-65%)" }, { transform: "translateX(15%)" }], { duration: GLINT_MS, delay: at + GLINT_OFFSET_MS, easing: IN_OUT }, speed, anims);
+      play(glint.current!, [{ transform: "translateX(-65%)" }, { transform: "translateX(15%)" }], { duration: glintMs, delay: at + glintOffsetMs, easing: IN_OUT }, speed, anims);
     }
     return () => anims.forEach((a) => a.cancel());
-  }, [runKey, speed, reduced, at]);
+  }, [runKey, speed, reduced, at, enterMs, glintOffsetMs, glintMs]);
 
   return (
     <div aria-hidden style={{ gridArea: "1 / 1", zIndex: 20, width: SIZE, height: SIZE, filter: SHADOW, pointerEvents: "none" }}>

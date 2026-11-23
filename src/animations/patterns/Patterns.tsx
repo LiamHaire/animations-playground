@@ -7,26 +7,36 @@ import { GLITCH_MS, GLITCH_SLATE, glitch } from "../../clips/GlitchTransition";
 import { SCRIBBLE_INK, Scribble, scribble, writeMs } from "../../clips/Scribble";
 import { BIGGER, FIRST, LOUDER, MDS, MOSAIC, NOW, PUI, DAWN, TITLE } from "./glyphs";
 import { EXPLOSION_MS, EXPLOSION_ORIGIN, EXPLOSION_SIZE, EXPLOSION_START, ExplosionFrames, explode } from "../explosion/Explosion";
+import { WordSequence } from "../connectors/WordSequence";
+import { IqCrest } from "../connectors/IqCrest";
 
 // Scribbled text (clips/Scribble): each glyph outline is traced by the pen, then its ink settles in.
 // pace scales the whole write-on: the opening line is written faster still so the film gets going.
 const TITLE_PACE = 0.7;
 
-// Opening: blank beat, "In the beginning..." is written, holds, fades out, then the scene fades in.
-const TEXT_AT = 500;
-const HOLD_MS = 1060;
-const OUT_AT = TEXT_AT + writeMs(TITLE, TITLE_PACE) + HOLD_MS;
+// Act 1 runs on a 70bpm grid from the first frame (half the title card's 140, so every one of its beats is every other
+// one of those), for the music: the dinosaurs' entries, the bites, the look-up and the impact each land on a beat, and
+// it ends on beat 35, exactly 30s in, where the title card's 140bpm grid takes over.
+const ACT1_BPM = 70;
+const ACT1_BEAT = 60000 / ACT1_BPM;
+const beat70 = (n: number) => n * ACT1_BEAT;
+
+// Opening: a quarter-beat of black, "In the beginning..." is written, holds, fades out, then the scene fades in on 2.5,
+// most of the way in by the time the dinosaur sets off on 4.
+const TEXT_AT = beat70(0.25);
 const OUT_MS = 400;
-const BG_AT = OUT_AT + OUT_MS;
+const BG_AT = beat70(2.5);
+const OUT_AT = BG_AT - OUT_MS;
 const BG_MS = 1500;
 
-// The small dinosaur runs in from the right on a flick-book cycle: drawings change every STEP_MS (12fps, "on twos")
-// while the body glides smoothly. RUN_STEPS is chosen so the last drawing shown is the neutral pose.
+// The small dinosaur runs in from the right on a flick-book cycle: drawings change every STEP_MS (about 12fps, "on
+// twos") while the body glides smoothly. Ten steps to a beat, so anything counted in steps lands on the grid.
+// RUN_STEPS is chosen so the last drawing shown is the neutral pose.
 const CYCLE = ["fwd", "neutral", "back", "neutral"] as const;
-const STEP_MS = 83;
+const STEP_MS = ACT1_BEAT / 10;
 const RUN_STEPS = 21; // 21 % 4 = 1, so the cycle lands on "neutral"
 const RUN_MS = RUN_STEPS * STEP_MS;
-const RUN_AT = BG_AT + BG_MS - 300; // sets off just as the scene settles
+const RUN_AT = beat70(4); // sets off as the scene settles
 const DINO_W = 216; // the standing drawings; the lowered-head ones are wider and overhang to the left
 
 // Once stopped, it potters about on the same 83ms flick-book clock. Each entry is a drawing and how many steps it holds.
@@ -37,10 +47,11 @@ const FACE_OFF = 8; // steps the two hold their look at each other
 const PECKS = (n: number) => Array.from({ length: n }, () => [["half", 2], ["ground", 2]] as const).flat();
 type Hold = readonly [Pose, number];
 // Everything up to the moment its head starts going down the second time.
+// 49 steps, so with the run (21) the medium one comes in exactly 7 beats after the small one.
 const IDLE_FIRST: Hold[] = [
-  ["neutral", 5], ["look", 5], ["turn", 5], ["neutral", 3],
+  ["neutral", 4], ["look", 4], ["turn", 4], ["neutral", 3],
   ["down", 3], ["half", 2], ["ground", 3], ...PECKS(3),
-  ["half", 2], ["down", 2], ["neutral", 3], ["look", 5], ["neutral", 3],
+  ["half", 2], ["down", 2], ["neutral", 3], ["look", 4], ["neutral", 3],
 ];
 // The second descent and pecking: the medium dinosaur runs in for exactly this long.
 const IDLE_SECOND: Hold[] = [["down", 2], ["half", 2], ["ground", 3], ...PECKS(4), ["ground", 1]];
@@ -79,8 +90,8 @@ const DINO_FEET_Y = 880; // ground line in the 1920x1080 frame
 const PAIR_SHIFT = 90; // left of true centre to leave room for the big dinosaur entering from the right later
 const DINO_END_X = 960 - DINO_W / 2 + PAIR_SHIFT;
 
-// "...there was Mosaic" is written straight into the sky above the volcano while the dinosaur runs.
-const MOSAIC_AT = RUN_AT + 700;
+// "...there was Mosaic" is written straight into the sky above the volcano while the dinosaur runs, half a beat in.
+const MOSAIC_AT = RUN_AT + beat70(0.5);
 const MOSAIC_Y = 170; // centre of the line in the 1920x1080 frame
 // It stays up while the dinosaur stops and has its first look around, then fades as it turns back. That is about 2.4s of
 // reading time after the last letter, long enough to take in a four-word line without lingering.
@@ -133,21 +144,20 @@ const BIG_DROP: Partial<Record<keyof typeof BIG_W, number>> = {};
 const BIG_FEET_X = { neutral: 226.5, fwd: 222.5, back: 210, open: 232.5, shut: 215.5, lookup: 227.5 } as const;
 const BIG_LEFT = Object.fromEntries(Object.entries(BIG_FEET_X).map(([k, x]) => [k, (BIG_FEET_X.neutral - x) * BIG_SCALE])) as Partial<Record<keyof typeof BIG_W, number>>;
 const BIG_BOUNCE = 10;
-// "Soon after, along came Platform UI" keeps the same rhythm as "Then came MDS" after the Mosaic pair: it starts the same pause after
-// "bigger and improved" has faded (plus PUI_EXTRA_MS, so it doesn't feel rushed), and the big one appears 500ms into it.
-const LINE_GAP = MDS_AT - (FIRST_OUT_AT + OUT_MS);
-const PUI_EXTRA_MS = 300;
-const PUI_AT = BIGGER_OUT_AT + OUT_MS + LINE_GAP + PUI_EXTRA_MS;
-const BIG_DELAY = Math.round((PUI_AT + 500 - MED_FOLLOW_AT) / STEP_MS) - MED_FOLLOW_STEPS; // steps after the medium one stops
+// The big one comes in on beat 18, 7 beats after the medium one, and "Soon after, along came Platform UI" starts half a
+// beat before it (well after "bigger and improved" has faded).
+const BIG_ENTER_AT = beat70(18);
+const PUI_AT = BIG_ENTER_AT - beat70(0.5);
+const BIG_DELAY = Math.round((BIG_ENTER_AT - MED_FOLLOW_AT) / STEP_MS) - MED_FOLLOW_STEPS; // steps after the medium one stops
 const BIG_RUN_STEPS = 21; // 21 % 4 = 1, lands on "neutral"
 const BIG_TURN_STEPS = 9; // the medium one looks back this many steps before the big one stops
-const BIG_HOLD_STEPS = 6; // they hold the look after it stops
+const BIG_HOLD_STEPS = 7; // they hold the look after it stops: makes the first bite land 4 beats after it came in
 // Then the medium one settles back to neutral, turned round (mirrored about its feet) to face the big one.
 const MED_FACE_STEPS = 4;
 // Then it looks up at the big one.
 const MED_LOOKUP_STEPS = 8;
-// Then the big one eats it in two bites: jaws open, snap shut. After the first the medium one is left bitten (soft red
-// bite mark); after the second it is gone. "gone" is an empty step: no drawing shows.
+// Then the big one eats it in two bites, a beat apart (BITE_STEPS is 10): jaws open, snap shut. After the first the
+// medium one is left bitten (soft red bite mark); after the second it is gone. "gone" is an empty step: no drawing shows.
 const BITE = [["open", 3], ["shut", 2], ["neutral", 5]] as const;
 const BITE_STEPS = BITE.reduce((t, [, n]) => t + n, 0);
 const BITE2_HOLD = 6; // the big one holds neutral after the second bite
@@ -161,19 +171,17 @@ const PUI_OUT_AT = PUI_AT + writeMs(PUI) + PAIR_HOLD_MS;
 const LOUDER_AT = PUI_OUT_AT + OUT_MS;
 const LOUDER_OUT_AT = LOUDER_AT + writeMs(LOUDER) + PAIR_HOLD_MS;
 const BITE_AT = BIG_AT + (BIG_RUN_STEPS + BIG_HOLD_STEPS + MED_FACE_STEPS + MED_LOOKUP_STEPS) * STEP_MS;
-// The big one has finished eating (two bites, then its hold) by this point.
-const BITES_DONE_AT = BITE_AT + (2 * BITE_STEPS + BITE2_HOLD) * STEP_MS;
-// "But now..." after the same brief pause that separates the line pairs, but never before the big one has finished eating,
-// since it looks up as the line finishes. NOW_DELAY holds it back a little more, so the big one stands in neutral longer.
-const NOW_DELAY = 300;
-const NOW_AT = Math.max(LOUDER_OUT_AT + OUT_MS + LINE_GAP, BITES_DONE_AT - writeMs(NOW) + 2 * STEP_MS) + NOW_DELAY;
+// The big one looks up on beat 25 (the music's break), 3 beats after the first bite and a moment after it has finished
+// eating (two bites and its hold: 26 steps, to 24.6). "But now..." is written so it finishes as it looks up.
+const LOOKUP_AT = beat70(25);
+const NOW_AT = LOOKUP_AT - writeMs(NOW);
 const NOW_OUT_AT = NOW_AT + writeMs(NOW) + PAIR_HOLD_MS;
-// As "But now..." finishes writing, the big one looks up and, after a beat, the camera rockets backwards: the jungle
-// shrinks to a speck on Earth, seen from space. A meteor streaks in and strikes that spot. Then one of two endings
-// (`impact`): "cut", a hard cut to the opening's white paper; or "blast" (Act 1 v2), the hand-drawn explosion bursts out
-// of it and swallows the planet, and when its smoke clears the planet is gone: just the dark.
-const LOOKUP_AT = NOW_AT + writeMs(NOW);
-const LOOKUP_HOLD_MS = 500;
+// After the look-up, the camera rockets backwards: the jungle shrinks to a speck on Earth, seen from space. A meteor
+// streaks in and strikes that spot. Then one of two endings (`impact`): "cut", a hard cut to the opening's white paper;
+// or "blast" (Act 1 v2), the hand-drawn explosion bursts out of it and swallows the planet, and when its smoke clears the
+// planet is gone: just the dark.
+// Held so the impact lands 3 beats after the look-up, on beat 28: the zoom is 1000ms to the meteor, then its 1100 crossing.
+const LOOKUP_HOLD_MS = beat70(3) - 1000 - 1100;
 const ZOOM_AT = LOOKUP_AT + LOOKUP_HOLD_MS;
 const ZOOM_MS = 1100;
 // Liam's storyboard (Figma 259:312 / 310 / 353 / 522): Earth (earth.svg, 259:577) 382px across in the middle of the
@@ -221,13 +229,14 @@ const STARS_OUT_MS = 700;
 const BLAST_DONE_AT = HIT_AT + EXPLOSION_MS;
 const OFF_BG = "#0a0a0a"; // dark --background token, behind everything
 // "a new era dawns" is scribbled like the opening line (Amatic SC 96px, centred, Figma 264:201): in dark ink on the paper
-// ("cut"), or in the Act 2 white on the dark ("blast"). Either way it starts 2160ms after impact, which in "blast" lets
-// the smoke clear and the empty dark hold for a moment first. It holds, then the whole frame glitches and cuts to Act 2
-// (Figma 264:202): dark, with the same line set in Geist Medium 72px. The jump in style marks the change in pace. Both
-// endings run to the same times, so everything from the glitch on is identical.
-const DAWN_AT = HIT_AT + 2160;
-const DAWN_HOLD_MS = 1200;
-const GLITCH_AT = DAWN_AT + writeMs(DAWN) + DAWN_HOLD_MS;
+// ("cut"), or in the Act 2 white on the dark ("blast"). Either way it starts 2 beats after impact, on 30, which in
+// "blast" lets the smoke clear and the empty dark hold for a moment first. It holds (about 1.2s), then the whole frame
+// glitches and cuts to Act 2 (Figma 264:202): dark, with the same line set in Geist Medium 72px. The jump in style marks
+// the change in pace. Both endings run to the same times, so everything from the glitch on is identical. The glitch
+// lands on beat 33, a bar of the title card's 140 before it starts: the music comes back in there.
+const DAWN_AT = beat70(30);
+const GLITCH_END_AT = beat70(33);
+const GLITCH_AT = GLITCH_END_AT - GLITCH_MS;
 // GLITCH_MS (600) of full-frame glitch, from clips/GlitchTransition; the Act 2 frame takes over in its second half.
 const NOISE_LINES = 10; // thin horizontal lines through the text area while it glitches
 const NOISE_Y = [450, 630] as const; // the text band, in the 1920x1080 frame
@@ -237,12 +246,12 @@ const ACT2_INK = "#fafafa"; // base/foreground (dark)
 const ACT2_ACCENT = "#F15D22"; // brand orange, Figma 267:45: the one orange in the film
 // In Act 2 "...a new era dawns" holds, fades, then the title card (Figma 267:19): "introducing" rolls up (RollText),
 // then "IX PATTERNS" bounces in letter by letter (BounceText).
-const DAWN_OUT_AT = GLITCH_AT + GLITCH_MS + 1200;
-const DAWN_OUT_MS = 400;
 // The film is split in two at the empty dark frame after "...a new era dawns" fades: Act 1 (dinosaurs to here) and the
 // title card, which can be watched on its own (PatternsTitle). Title card times below are from its own start; the full
-// film plays it at ACT1_END.
-const ACT1_END = DAWN_OUT_AT + DAWN_OUT_MS;
+// film plays it at ACT1_END, beat 35 of Act 1's grid: 30s exactly.
+const ACT1_END = beat70(35);
+const DAWN_OUT_MS = 400;
+const DAWN_OUT_AT = ACT1_END - DAWN_OUT_MS;
 // The title card runs on a 140bpm grid (change BPM to match the music and everything retimes, the bounce and the morph
 // included). Every move starts on a beat or a subdivision of one, and each sweep is sized so its last piece lands on a
 // beat too. Holds shorten as it goes (4 beats on the name, then 1.5, then half) so the motion drives forward.
@@ -442,8 +451,8 @@ const reelGlyphs = (n: number, d: number) => {
 // On 47 the frame springs shut to its square; on 47.5 the square collapses into a solid gradient dot the size of a
 // lower-case letter; on 48 the dot rolls across to where the n at the end of "evolution" will be, turning as it goes.
 // On 48.5 it becomes the n and the word unspools backwards out of it, each letter flung out from behind the one to its
-// right, the e landing on 49.5. A caret appears in front of it, blinks, and "not just" is typed in, a key every quarter
-// beat from 50.25, the last on 52; the caret fades out on 52.5.
+// right, the e landing on 49.5. At the same time a caret appears in front of it and "not just" is typed in, a key every
+// eighth of a beat from 48.625, the last landing with the e on 49.5; the caret fades out on 50.
 const COUNTER_OUT_AT = beats(46.5);
 const COUNTER_OUT_MS = beats(0.5);
 const CLOSE_AT = beats(47);
@@ -460,18 +469,35 @@ const NOT_JUST = "not just";
 const EVO_GRADIENT = "linear-gradient(170.87deg, #EAB308 35%, #EA580C 60%)";
 const EVO_LEFT = 960 - 293; // Figma: the line's left and top edges, Geist Medium 72px
 const EVO_TOP = 540 - 47;
-const CARET_AT = beats(49.5);
-const TYPE_AT = beats(50.25);
-const TYPE_STEP = beats(0.25);
-const CARET_OUT_AT = beats(52.5);
+const CARET_AT = UNSPOOL_AT;
+const TYPE_STEP = (UNSPOOL_SPREAD + UNSPOOL_MS) / NOT_JUST.length; // the unspool's beat, split into one step per key
+const TYPE_AT = UNSPOOL_AT + TYPE_STEP; // so the last key lands with the e
+const CARET_OUT_AT = beats(50);
 // Then on 53 it glitches, the same full-frame glitch as after the meteor, into "[ revolution ]" (Figma 266:207), whose
 // "evolution" sits exactly where the old one was. Stretched from 600ms to a beat and a half so it lands on 54.5.
 const REV_GLITCH_AT = beats(53);
 const REV_GLITCH_MS = beats(1.5);
 const REV_LEFT = 960 - 89; // Figma: the line's left edge; its top is EVO_TOP
 const REV_GRADIENT = "linear-gradient(167.5deg, #EAB308 35%, #EA580C 60%)";
-// The title card ends holding on "[ revolution ]" for 1.5 beats, for now: the story picks up from here.
-const TITLE_END = beats(56);
+// The ending, Connectors' sign-off fitted to the beat. After 1.5 beats on "[ revolution ]", on 56 the same glitch takes
+// it to brand orange, clean by 57.5. Then Connectors' words, white on the orange, every beat and a half, each move half
+// a beat: CONNECTED rolls up on 58, TRUSTED wipes in from the right on 59.5, INTELLIGENT from the left on 61, and it
+// rolls away on 62.5. On 63 the IQ crest rolls up (1.5 beats, Connectors' 650ms), landing on 64.5 as its glint sweeps
+// across it, to 66. The crest then holds to fill the film to a minute, and on 67 it all fades to black, black on 70:
+// exactly 60s into the full film.
+const END_GLITCH_AT = beats(56);
+const END_GLITCH_MS = beats(1.5);
+const END_WORDS = ["CONNECTED", "TRUSTED", "INTELLIGENT"] as [string, string, string];
+const END_WORDS_AT = beats(58);
+const END_WORD_STEP = beats(1.5);
+const END_WORD_MS = beats(0.5); // each roll and wipe
+const CREST_AT = END_WORDS_AT + 3 * END_WORD_STEP + END_WORD_MS; // as INTELLIGENT finishes rolling away: 63
+const CREST_IN_MS = beats(1.5);
+const CREST_GLINT_MS = beats(1.5);
+const FILM_MS = 60000; // the full film, Act 1 and the title card
+const FADE_AT = beats(67);
+// The title card runs to the end of the fade: 60s into the full film, which with Act 1 ending on 30s is beat 70 exactly.
+const TITLE_END = FILM_MS - ACT1_END;
 // Figma 267:44: one outlined shape per letter (spaces skipped), stroke 4px; these are the circles. Each shape is sized
 // to its letter's ink at runtime (fitShapes), so it swells out of exactly where the letter was.
 const SHAPE_GAP = 0.5; // the gaps within each word, as a fraction of the even letter spacing
@@ -605,13 +631,17 @@ function condense(root: HTMLElement, word: HTMLElement, intro: HTMLElement, bloc
   const ringCy = groupTop + RING_CY * s;
   const depth = 0.55 * 48 * s; // the drum's radius: 0.55em of the 48px label, as RollText
   const persp = `perspective(${1440 * s}px)`; // RollText's 75cqw
+  // A face of a drum of radius `d`, turned `deg`. The drum's axis is set in the transform, after the perspective, not as a
+  // transform-origin z: that pushes the face towards the camera inside the perspective, so it sits ~5% big even at 0deg,
+  // and a word that has rolled no longer lines up with one that hasn't.
+  const drum = (deg: number, d: number) => `${persp} translateZ(${-d}px) rotateX(${deg}deg) translateZ(${d}px)`;
   const rollLabel = (label: HTMLElement, at: number, dir: "up" | "down") => {
     const turn = dir === "up" ? -90 : 90;
-    Object.assign(label.style, { transformOrigin: `50% 50% ${-depth}px`, backfaceVisibility: "hidden" });
+    label.style.backfaceVisibility = "hidden";
     const centred = "translate(-50%, -50%)";
     go(label, [
-      { transform: `${centred} ${persp} rotateX(${turn}deg)`, opacity: 1 },
-      { transform: `${centred} ${persp} rotateX(0deg)`, opacity: 1 },
+      { transform: `${centred} ${drum(turn, depth)}`, opacity: 1 },
+      { transform: `${centred} ${drum(0, depth)}`, opacity: 1 },
     ], at, WORD_MS, ROLL);
   };
   Object.assign(word2.style, { left: px(DOC_CX * s), top: px(ringCy) });
@@ -737,11 +767,11 @@ function condense(root: HTMLElement, word: HTMLElement, intro: HTMLElement, bloc
   // perspective in its own transform so it turns about its own centre). Up: the new word comes up from below; down: from
   // above.
   const wDepth = 0.55 * BETTER_SIZE * s;
-  const roll = (deg: number) => `${persp} rotateX(${deg}deg)`;
+  const roll = (deg: number) => drum(deg, wDepth);
   const rollWords = (sel: string, times: number[], dir: "up" | "down") => {
     const turn = dir === "up" ? 90 : -90;
     better.querySelectorAll<HTMLElement>(sel).forEach((w, i, all) => {
-      Object.assign(w.style, { transformOrigin: `50% 50% ${-wDepth}px`, backfaceVisibility: "hidden" });
+      w.style.backfaceVisibility = "hidden";
       if (i > 0) go(w, [{ transform: roll(-turn), opacity: 1 }, { transform: roll(0), opacity: 1 }], times[i - 1], WORD_ROLL_MS, ROLL);
       if (i < all.length - 1) go(w, [
         { transform: roll(0), opacity: 1 },
@@ -750,6 +780,22 @@ function condense(root: HTMLElement, word: HTMLElement, intro: HTMLElement, bloc
       ], times[i], WORD_ROLL_MS, ROLL);
     });
   };
+  // Line the words up on their ink, not their boxes: each letter has its own side bearing (the b of "building" sits ~4px
+  // further in than the w of "working"), so words sharing a box edge still step when they swap. Each is nudged by how
+  // much its bearing differs from the first word's, so that one stays exactly where Figma has it.
+  const inkCtx = document.createElement("canvas").getContext("2d")!;
+  const bearing = (w: HTMLElement, side: "left" | "right") => {
+    inkCtx.font = getComputedStyle(w).font;
+    const m = inkCtx.measureText(w.textContent!);
+    return side === "left" ? -m.actualBoundingBoxLeft : m.width - m.actualBoundingBoxRight;
+  };
+  const alignInk = (sel: string, side: "left" | "right") => {
+    const words = [...better.querySelectorAll<HTMLElement>(sel)];
+    const b0 = bearing(words[0], side);
+    words.forEach((w) => (w.style[side] = `calc(${cq(960 + BETTER_GAP / 2)} - ${bearing(w, side) - b0}px)`));
+  };
+  alignInk("[data-better-word]", "right");
+  alignInk("[data-working-word]", "left");
   rollWords("[data-better-word]", WORD_ROLL_AT, "up");
   rollWords("[data-working-word]", WORKING_ROLL_AT, "down");
 
@@ -838,8 +884,9 @@ function condense(root: HTMLElement, word: HTMLElement, intro: HTMLElement, bloc
   });
   // Once they've all stopped, "(and counting)" rolls up under the frame, on the same drum as the labels.
   const and = counter.querySelector<HTMLElement>("[data-and]")!;
-  Object.assign(and.style, { transformOrigin: `50% 50% ${-0.55 * 64 * s}px`, backfaceVisibility: "hidden" });
-  go(and, [{ transform: `${persp} rotateX(-90deg)`, opacity: 1 }, { transform: `${persp} rotateX(0deg)`, opacity: 1 }], AND_AT, WORD_MS, ROLL);
+  and.style.backfaceVisibility = "hidden";
+  const andDepth = 0.55 * 64 * s;
+  go(and, [{ transform: drum(-90, andDepth), opacity: 1 }, { transform: drum(0, andDepth), opacity: 1 }], AND_AT, WORD_MS, ROLL);
 
   // Back to one point. Everything inside the frame fades.
   counter.querySelectorAll("[data-count], [data-count-label], [data-divider], [data-and]").forEach((el) =>
@@ -914,8 +961,6 @@ function condense(root: HTMLElement, word: HTMLElement, intro: HTMLElement, bloc
   const at1 = (el: HTMLElement, kf: Keyframe, t: number) => go(el, [kf, kf], t, 1);
   caret.style.left = px(keys[0].offsetLeft);
   at1(caret, { opacity: 1 }, CARET_AT);
-  at1(caret, { opacity: 0 }, CARET_AT + beats(0.25));
-  at1(caret, { opacity: 1 }, CARET_AT + beats(0.5));
   keys.forEach((k, i) => {
     const t = TYPE_AT + i * TYPE_STEP;
     at1(k, { opacity: 1 }, t);
@@ -1191,13 +1236,20 @@ function TitleCard({ at, ...p }: ClipProps & { at: number }) {
   const revBand = useRef<HTMLDivElement>(null);
   const revSlate = useRef<HTMLDivElement>(null);
   const revNoise = useRef<HTMLDivElement>(null);
+  const endFrame = useRef<HTMLDivElement>(null);
+  const endBand = useRef<HTMLDivElement>(null);
+  const endSlate = useRef<HTMLDivElement>(null);
+  const endNoise = useRef<HTMLDivElement>(null);
+  const fade = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const { speed, reduced } = p;
     const anims: Animation[] = [];
     const MORPH_AT = at + MORPH_START;
-    // Runs the clip to the end of the title card, the empty dark frame; also the timeline origin the condense animations share.
+    // Runs the clip to the end of the title card, the fade to black; also the timeline origin the condense animations share.
     const clock = play(root.current!, [{ opacity: 1 }, { opacity: 1 }], { duration: TITLE_END, delay: at, easing: "linear", fill: "none" }, speed, anims);
+    // The fade to black, over whatever is left of the minute after FADE_AT.
+    play(fade.current!, [{ opacity: 0 }, { opacity: 1 }], { duration: TITLE_END - FADE_AT, delay: at + FADE_AT, easing: "cubic-bezier(0.45, 0, 0.55, 1)" }, speed, anims);
     const letters = [...word.current!.querySelectorAll<HTMLElement>("[data-c]")].filter((c) => c.textContent!.trim());
     const blocks = [...shapes.current!.children] as HTMLElement[];
     // Refit once Geist has loaded and whenever the stage resizes, rebuilding the condense from the new layout.
@@ -1224,6 +1276,9 @@ function TitleCard({ at, ...p }: ClipProps & { at: number }) {
       const rg: Animation[] = [];
       glitch({ layer: revLayer.current!, incoming: rev.current!, band: revBand.current!, slate: revSlate.current!, noise: [...revNoise.current!.children] as HTMLElement[] },
         { at: at + REV_GLITCH_AT, seed: 23, duration: REV_GLITCH_MS, inkFrom: ACT2_INK, inkTo: ACT2_INK, noiseY: NOISE_Y }, speed, reduced, rg);
+      // And on to the orange: the same glitch, shaking the same layer, a different seed so it isn't a repeat.
+      glitch({ layer: revLayer.current!, incoming: endFrame.current!, band: endBand.current!, slate: endSlate.current!, noise: [...endNoise.current!.children] as HTMLElement[] },
+        { at: at + END_GLITCH_AT, seed: 41, duration: END_GLITCH_MS, inkFrom: ACT2_INK, inkTo: ACT2_INK, noiseY: NOISE_Y }, speed, reduced, rg);
       // Only once the clock has a start time (as goFor does): straight after a replay it is still pending, and setting a
       // null start time pauses the animation at 0, so the glitch never played.
       if (clock.startTime !== null) rg.forEach((a) => (a.startTime = clock.startTime));
@@ -1333,7 +1388,28 @@ function TitleCard({ at, ...p }: ClipProps & { at: number }) {
             <div key={i} className="absolute opacity-0" />
           ))}
         </div>
+        {/* The ending: the orange frame the second glitch flickers in, carrying Connectors' words and the IQ crest, then
+            its own torn copy, flash and noise lines. */}
+        <div ref={endFrame} className="absolute inset-0 grid place-items-center opacity-0" style={{ background: ACT2_ACCENT }}
+          aria-label={`${END_WORDS.join(", ")}. IQ`}>
+          <div style={{ gridArea: "1 / 1", display: "grid", placeItems: "center" }}>
+            <WordSequence {...p} words={END_WORDS} at={at + END_WORDS_AT} step={END_WORD_STEP}
+              rollInMs={END_WORD_MS} wipeMs={END_WORD_MS} rollOutMs={END_WORD_MS}
+              className="font-montserrat pl-[0.15em] text-[5cqw] leading-none font-bold tracking-[0.15em] text-white"
+              textShadow="0.2083cqw 0.2083cqw 0.4167cqw rgb(0 0 0 / 0.25)" />
+          </div>
+          <IqCrest {...p} at={at + CREST_AT} enterMs={CREST_IN_MS} glintOffsetMs={CREST_IN_MS} glintMs={CREST_GLINT_MS} />
+        </div>
+        <div ref={endBand} className="absolute inset-0 opacity-0" style={{ background: ACT2_ACCENT }} aria-hidden />
+        <div ref={endSlate} className="absolute inset-0 opacity-0" style={{ background: GLITCH_SLATE }} aria-hidden />
+        <div ref={endNoise} className="absolute inset-0" aria-hidden>
+          {Array.from({ length: NOISE_LINES }, (_, i) => (
+            <div key={i} className="absolute opacity-0" />
+          ))}
+        </div>
       </div>
+      {/* The fade to black that ends the film. */}
+      <div ref={fade} className="pointer-events-none absolute inset-0 opacity-0" style={{ background: "#000" }} aria-hidden />
     </div>
   );
 }
