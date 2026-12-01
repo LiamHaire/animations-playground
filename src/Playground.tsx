@@ -14,6 +14,7 @@ import { ScribbleText } from "./clips/Scribble";
 import { StretchText } from "./clips/StretchText";
 import { RollText } from "./clips/RollText";
 import { ZoomThrough } from "./clips/ZoomThrough";
+import { PixelCrumble } from "./clips/PixelCrumble";
 import { DAWN } from "./animations/patterns/glyphs";
 import { type Settings, Stage, Toolbar } from "./stage";
 
@@ -46,6 +47,7 @@ const CLIPS: Clip[] = [
   { id: "scribble", name: "Scribble", kind: "Text", note: "Pen traces each glyph's outline, then its ink fills in. Lines come from scripts/gen-glyphs.cjs (from Patterns, Act 1)", Comp: ScribbleDemo },
   { id: "stretch", name: "Stretch into shapes", kind: "Text", note: "Each letter stretches out to fill an outlined block, then the row breathes and springs shut into one circle (from the Patterns title card)", Comp: StretchDemo },
   { id: "roll-dir", name: "Roll up / roll down", kind: "Text", note: "RollText now takes dir=\"up\" | \"down\", as the Patterns labels alternate", Comp: RollDirDemo },
+  { id: "pixel-crumble", name: "Pixel crumble", kind: "Text", note: "Text dithers into pixels, each letter blasts apart, and the pixels fall into a still heap under where the letter stood. Canvas, seeded and deterministic; timings in PIXEL_CRUMBLE", Comp: PixelCrumble },
   { id: "zoom-through", name: "Zoom through", kind: "Transition", note: "Zoom out to a planet: the wide frame shrinks and rounds into a circle that becomes the planet, its content zooming out inside while the planet's design fades in (for Patterns, jungle to Earth)", Comp: ZoomThrough },
 ];
 
