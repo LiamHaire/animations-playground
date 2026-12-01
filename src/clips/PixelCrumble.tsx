@@ -235,11 +235,6 @@ export function PixelCrumble({
       ctx.clearRect(0, 0, s.W, s.H);
       const sq = s.cell * 0.92;
 
-      ctx.globalAlpha = 0.22 * clamp01((t - (T.hold - 300)) / 300);
-      ctx.fillStyle = fg;
-      ctx.fillRect(0, s.floorY, s.W, 1.5);
-      ctx.globalAlpha = 1;
-
       if (reduced) {
         const a = clamp01((t - T.hold) / 300);
         ctx.globalAlpha = 1 - a;

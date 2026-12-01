@@ -3,7 +3,7 @@
 import { chromium } from "playwright-core";
 
 const aspect = process.argv[2] ?? "16:9";
-const times = [910, 1050, 1400, 1800, 2200, 3600];
+const times = [850, 1050, 1400, 3600];
 const base = process.env.BASE_URL ?? "http://localhost:3002";
 
 const browser = await chromium.launch({ executablePath: process.env.LOCALAPPDATA + "/ms-playwright/chromium-1248/chrome-win64/chrome.exe" });
